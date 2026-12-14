@@ -1,0 +1,56 @@
+name: Compilar GLITCH BOY para BittBoy (ARM9 musl)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-bittboy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Descargar toolchain ARMv5 musl (compatible MiyooCFW 1.3.x / 2.0)
+        run: |
+          mkdir -p /tmp/tc
+          curl -L https://musl.cc/arm-linux-musleabi-cross.tgz -o /tmp/tc/tc.tgz
+          tar -xzf /tmp/tc/tc.tgz -C /tmp/tc
+          echo "/tmp/tc/arm-linux-musleabi-cross/bin" >> $GITHUB_PATH
+
+      - name: Compilar SDL 1.2.15 estatico (fbcon + OSS)
+        run: |
+          mkdir -p /tmp/sdl && cd /tmp/sdl
+          curl -L https://www.libsdl.org/release/SDL-1.2.15.tar.gz -o sdl.tar.gz
+          tar -xzf sdl.tar.gz && cd SDL-1.2.15
+          CC=arm-linux-musleabi-gcc \
+          CFLAGS="-O2 -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft" \
+          ./configure \
+            --host=arm-linux-musleabi \
+            --prefix=/tmp/sdl-arm \
+            --enable-static --disable-shared \
+            --disable-video-x11 --disable-video-opengl --disable-video-directfb \
+            --enable-video-fbcon --enable-oss \
+            --disable-alsa --disable-pulseaudio --disable-esd --disable-arts --disable-nas \
+            --disable-joystick --disable-cdrom
+          make -j$(nproc)
+          make install
+
+      - name: Compilar binario nativo glitchboy (estatico)
+        run: |
+          arm-linux-musleabi-gcc \
+            -O2 -march=armv5te -mtune=arm926ej-s -mfloat-abi=soft \
+            -static \
+            -I/tmp/sdl-arm/include/SDL \
+            src/main.c -o glitchboy \
+            -L/tmp/sdl-arm/lib -lSDL -lm -lpthread
+          arm-linux-musleabi-strip glitchboy
+          file glitchboy
+          ls -lh glitchboy
+
+      - name: Subir binario listo para copiar a la microSD
+        uses: actions/upload-artifact@v4
+        with:
+          name: glitchboy-bittboy-binario
+          path: glitchboy
