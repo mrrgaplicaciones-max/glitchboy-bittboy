@@ -1,0 +1,14 @@
+# Compilacion PC: make
+# Compilacion BittBoy (ARM926EJ-S musl estatico): gestionado automaticamente por GitHub Actions
+
+CC ?= gcc
+CFLAGS ?= -O2 -Wall -Wextra $(shell sdl-config --cflags)
+LDFLAGS ?= $(shell sdl-config --libs) -lm
+
+all: glitchboy
+
+glitchboy: src/main.c
+	$(CC) $(CFLAGS) src/main.c -o glitchboy $(LDFLAGS)
+
+clean:
+	rm -f glitchboy
